@@ -1,0 +1,770 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+const _lightGreen = Color(0xFF00C830);
+const _darkGreen = Color(0xFF0E8A25);
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  String _fullName = '';
+  final String _phoneNumber = '+998 (93) 414-78-87';
+  String _selectedLanguage = 'uz';
+  bool _isDarkTheme = false;
+  bool _notificationsEnabled = true;
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message,
+            style: const TextStyle(
+                fontWeight: FontWeight.w600, color: Colors.white)),
+        backgroundColor: isError ? _red : _green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        duration: const Duration(seconds: 2),
+      ));
+  }
+
+  Widget _dialog(BuildContext ctx, String title, Widget content,
+      String confirmText, Color color, VoidCallback onOk) {
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(title,
+          style: const TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w800, color: _ink)),
+      content: content,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Bekor qilish', style: TextStyle(color: _muted)),
+        ),
+        FilledButton(
+          onPressed: onOk,
+          style: FilledButton.styleFrom(backgroundColor: color),
+          child: Text(confirmText),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editFullName() async {
+    final controller = TextEditingController(text: _fullName);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _dialog(
+        ctx,
+        "To'liq ismni kiriting",
+        TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          cursorColor: _green,
+          decoration: InputDecoration(
+            hintText: 'Masalan: Sardorbek Alimov',
+            filled: true,
+            fillColor: _line,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        'Saqlash',
+        _green,
+        () => Navigator.pop(ctx, controller.text.trim()),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _fullName = result);
+      _showSnack("Ma'lumotlar saqlandi");
+    }
+  }
+
+  Future<void> _confirm(String title, String description, String confirmText,
+      VoidCallback onConfirm) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _dialog(ctx, title, Text(description), confirmText,
+          _red, () => Navigator.pop(ctx, true)),
+    );
+    if (ok == true) onConfirm();
+  }
+
+  void _copyLink(String label, String value) {
+    Clipboard.setData(ClipboardData(text: value));
+    HapticFeedback.lightImpact();
+    _showSnack('$label nusxalandi: $value');
+  }
+
+  void _showLegalSheet(String title, String body) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: _ink)),
+              const SizedBox(height: 12),
+              Text(body,
+                  style: const TextStyle(
+                      fontSize: 14, height: 1.55, color: _muted)),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _green,
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: const Text('Tushunarli'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFAFBFD),
+      body: SingleChildScrollView(
+        // physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 108),
+        child: Column(
+          children: [
+            _buildHeader(MediaQuery.of(context).padding.top),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _fullName.isNotEmpty ? _fullName : _phoneNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                            letterSpacing: -0.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_fullName.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _phoneNumber,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: _muted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ProfileSections(
+              fullName: _fullName,
+              phone: _phoneNumber,
+              language: _selectedLanguage,
+              isDark: _isDarkTheme,
+              notifications: _notificationsEnabled,
+              uzFlag: _flag(const [
+                (3.0, Color(0xFF0099B5)),
+                (0.2, Color(0xFFCE1126)),
+                (3.0, Colors.white),
+                (0.2, Color(0xFFCE1126)),
+                (3.0, Color(0xFF1EB53A)),
+              ]),
+              ruFlag: _flag(const [
+                (1.0, Colors.white),
+                (1.0, Color(0xFF0039A6)),
+                (1.0, Color(0xFFD52B1E)),
+              ]),
+              onEditName: _editFullName,
+              onLanguage: (code) {
+                setState(() => _selectedLanguage = code);
+                _showSnack(code == 'uz'
+                    ? "Til O'zbekchaga o'zgartirildi"
+                    : 'Язык изменён на Русский');
+              },
+              onTheme: (dark) {
+                setState(() => _isDarkTheme = dark);
+                if (dark) _showSnack("Qorong'u mavzu tez kunda qo'shiladi");
+              },
+              onNotifications: (v) =>
+                  setState(() => _notificationsEnabled = v),
+              onCopy: _copyLink,
+              onTerms: () => _showLegalSheet(
+                'Foydalanish shartlari',
+                "StadionGo ilovasi orqali stadionlarni band qilish va sport mahsulotlariga buyurtma berishda taqdim etilgan ma'lumotlarning to'g'riligi foydalanuvchi zimmasida. Oldindan to'lovlar belgilangan tartibda amalga oshiriladi.",
+              ),
+              onPrivacy: () => _showLegalSheet(
+                'Maxfiylik siyosati',
+                "Sizning shaxsiy ma'lumotlaringiz (ismingiz, telefon raqamingiz va buyurtmalar tarixi) xavfsiz saqlanadi hamda uchinchi shaxslarga ruxsatsiz uzatilmaydi.",
+              ),
+              onLogout: () => _confirm(
+                'Akkauntdan chiqish',
+                'Haqiqatan ham akkauntingizdan chiqmoqchimisiz?',
+                'Chiqish',
+                () => _showSnack('Akkauntdan chiqildi'),
+              ),
+              onDelete: () => _confirm(
+                "Akkauntni o'chirish",
+                "Bu amalni ortga qaytarib bo'lmaydi. Barcha buyurtma va ma'lumotlaringiz o'chiriladi.",
+                "O'chirish",
+                () => _showSnack("Akkauntni o'chirish so'rovi yuborildi",
+                    isError: true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _circle(double size, double alpha) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: alpha),
+        ),
+      );
+
+  String get _initials {
+    final parts = _fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+
+  Widget _buildHeader(double topPadding) {
+    final height = topPadding + 142;
+    return SizedBox(
+      height: height + 56,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Container(
+            height: height,
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_lightGreen, _green, _darkGreen],
+              ),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(36),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _green.withValues(alpha: 0.22),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: CustomPaint(
+              painter: _PitchPainter(),
+              child: Stack(
+                children: [
+                  Positioned(top: -32, right: -26, child: _circle(150, 0.10)),
+                  Positioned(bottom: -38, left: -20, child: _circle(125, 0.08)),
+                  Positioned(
+                    top: topPadding + 12,
+                    left: 20,
+                    right: 20,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.28),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.sports_soccer_rounded,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 5),
+                              Text(
+                                'Stadion Go',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            top: height - 56,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 100,
+                  height: 100,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: _ink.withValues(alpha: 0.14),
+                        blurRadius: 22,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFECFDF3), Color(0xFFD1FADF)],
+                      ),
+                    ),
+                    child: Center(
+                      child: _initials.isNotEmpty
+                          ? Text(
+                              _initials,
+                              style: const TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: _darkGreen,
+                                letterSpacing: -0.5,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.person_rounded,
+                              size: 52,
+                              color: _green,
+                            ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    onPressed: () => _showSnack(
+                        "Profil rasmini yuklash tez kunda qo'shiladi"),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [_lightGreen, _green],
+                        ),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _green.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _flag(List<(double, Color)> stripes) {
+    return Container(
+      width: 40,
+      height: 28,
+      clipBehavior: Clip.antiAlias,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: _line),
+      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (flex, color) in stripes)
+            Expanded(
+              flex: (flex * 10).round(),
+              child: ColoredBox(color: color),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+
+const _green = Color(0xFF00B52A);
+const _deep = Color(0xFF06381A);
+const _ink = Color(0xFF101D30);
+const _muted = Color(0xFF667085);
+const _mint = Color(0xFFEAF8EE);
+const _line = Color(0xFFEDF1F5);
+const _red = Color(0xFFD92D20);
+
+/// Profil ekranining telefon raqamidan pastki qismi.
+class ProfileSections extends StatelessWidget {
+  const ProfileSections({
+    super.key,
+    required this.fullName,
+    required this.phone,
+    required this.language,
+    required this.isDark,
+    required this.notifications,
+    required this.uzFlag,
+    required this.ruFlag,
+    required this.onEditName,
+    required this.onLanguage,
+    required this.onTheme,
+    required this.onNotifications,
+    required this.onCopy,
+    required this.onTerms,
+    required this.onPrivacy,
+    required this.onLogout,
+    required this.onDelete,
+  });
+
+  final String fullName, phone, language;
+  final bool isDark, notifications;
+  final Widget uzFlag, ruFlag;
+  final VoidCallback onEditName, onTerms, onPrivacy, onLogout, onDelete;
+  final ValueChanged<String> onLanguage;
+  final ValueChanged<bool> onTheme, onNotifications;
+  final void Function(String label, String value) onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title('Ilova tili'),
+          Row(
+            children: [
+              _language('uz', "O'zbekcha", uzFlag),
+              const SizedBox(width: 12),
+              _language('ru', 'Русский', ruFlag),
+            ],
+          ),
+          _title('Sozlamalar'),
+          _group([
+            _row(
+              Icons.contrast_rounded,
+              'Mavzu',
+              trailing: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: isDark,
+                backgroundColor: _line,
+                thumbColor: Colors.white,
+                children: const {
+                  false: Icon(Icons.wb_sunny_rounded, size: 18, color: _ink),
+                  true: Icon(Icons.dark_mode_rounded, size: 18, color: _ink),
+                },
+                onValueChanged: (v) {
+                  if (v != null) onTheme(v);
+                },
+              ),
+            ),
+            _row(
+              Icons.notifications_none_rounded,
+              'Bildirishnomalar',
+              trailing: CupertinoSwitch(
+                value: notifications,
+                activeTrackColor: _green,
+                onChanged: onNotifications,
+              ),
+            ),
+          ]),
+          _title("Biz bilan bog'laning"),
+          Row(
+            children: [
+              _social(
+                const FaIcon(FontAwesomeIcons.instagram,
+                    color: Color(0xFFE1306C), size: 22),
+                'Instagram',
+                () => onCopy('Instagram', '@stadiongo.uz'),
+              ),
+              const SizedBox(width: 12),
+              _social(
+                const FaIcon(FontAwesomeIcons.telegram,
+                    color: Color(0xFF2AABEE), size: 22),
+                'Telegram bot',
+                () => onCopy('Telegram bot', '@stadiongo_bot'),
+              ),
+              const SizedBox(width: 12),
+              _social(
+                const Icon(Icons.public_rounded, color: _green, size: 24),
+                'Veb-sayt',
+                () => onCopy('Veb-sayt', 'https://stadiongo.uz'),
+              ),
+            ],
+          ),
+          _title('Huquqiy ma\'lumotlar'),
+          _group([
+            _row(Icons.article_outlined, 'Foydalanish shartlari',
+                onTap: onTerms),
+            _row(Icons.verified_user_outlined, 'Maxfiylik siyosati',
+                onTap: onPrivacy),
+          ]),
+          const SizedBox(height: 28),
+          OutlinedButton.icon(
+            onPressed: onLogout,
+            icon: const Icon(Icons.logout_rounded, size: 20),
+            label: const Text('Akkauntdan chiqish'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _red,
+              backgroundColor: const Color(0xFFFEF3F2),
+              side: BorderSide.none,
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
+              textStyle:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: onDelete,
+            style: TextButton.styleFrom(foregroundColor: _muted),
+            child: const Text("Akkauntni o'chirish"),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Stadion Go v1.0',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Color(0xFF98A2B3)),
+          ),
+        ],
+      ),
+    );
+  }
+  Widget _title(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 28, 4, 12),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: _ink,
+          ),
+        ),
+      );
+
+  Widget _surface({
+    required Widget child,
+    VoidCallback? onTap,
+    bool selected = false,
+  }) {
+    return Material(
+      color: selected ? _mint : Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: selected ? _green : _line,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: InkWell(onTap: onTap, child: child),
+    );
+  }
+
+  Widget _language(String code, String name, Widget flag) {
+    final selected = language == code;
+    return Expanded(
+      child: _surface(
+        selected: selected,
+        onTap: () => onLanguage(code),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  flag,
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    color: selected ? _green : const Color(0xFFD0D5DD),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(name,
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _ink)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _group(List<Widget> rows) => _surface(
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 66, color: _line),
+              rows[i],
+            ],
+          ],
+        ),
+      );
+
+  Widget _row(IconData icon, String title,
+      {Widget? trailing, VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration:
+                  const BoxDecoration(color: _mint, shape: BoxShape.circle),
+              child: Icon(icon, size: 20, color: _deep),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: _ink)),
+            ),
+            trailing ??
+                const Icon(Icons.chevron_right_rounded,
+                    color: Color(0xFF98A2B3)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _social(Widget icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: _surface(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+          child: Column(
+            children: [
+              SizedBox(height: 26, child: Center(child: icon)),
+              const SizedBox(height: 8),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PitchPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = Colors.white.withValues(alpha: 0.10);
+    final x = size.width * 0.66;
+    canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    canvas.drawCircle(Offset(x, size.height / 2), size.height * 0.34, paint);
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - 34, size.height * 0.18, 40,
+          size.height * 0.64),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
